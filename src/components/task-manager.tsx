@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from 'react';
-import { Plus, Trash2, Sparkles, Loader2 } from 'lucide-react';
+import { Plus, Trash2, Sparkles, Loader2, Star } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -19,13 +19,16 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { useToast } from '@/hooks/use-toast';
 import { Icons } from '@/components/icons';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Badge } from '@/components/ui/badge';
 
 import { prioritizeTasks } from '@/ai/flows/ai-task-prioritization';
+import type { TaskWithPoints } from '@/ai/flows/ai-task-prioritization';
 
 type Task = {
   id: number;
   text: string;
   completed: boolean;
+  points: number;
 };
 
 const TaskSkeleton = () => (
@@ -43,6 +46,7 @@ const TaskSkeleton = () => (
 export function TaskManager() {
   const [tasks, setTasks] = React.useState<Task[]>([]);
   const [newTask, setNewTask] = React.useState('');
+  const [newTaskPoints, setNewTaskPoints] = React.useState('');
   const [isPrioritizing, setIsPrioritizing] = React.useState(false);
   const [isMounted, setIsMounted] = React.useState(false);
   const { toast } = useToast();
@@ -56,9 +60,9 @@ export function TaskManager() {
       } else {
         // Set initial tasks if none are saved
         setTasks([
-          { id: 1, text: 'Create a project plan', completed: false },
-          { id: 2, text: 'Design the user interface', completed: true },
-          { id: 3, text: 'Develop the core features', completed: false },
+          { id: 1, text: 'Create a project plan', completed: false, points: 5 },
+          { id: 2, text: 'Design the user interface', completed: true, points: 3 },
+          { id: 3, text: 'Develop the core features', completed: false, points: 8 },
         ]);
       }
     } catch (error) {
@@ -77,11 +81,13 @@ export function TaskManager() {
   const handleAddTask = (e: React.FormEvent) => {
     e.preventDefault();
     if (newTask.trim() === '') return;
+    const points = parseInt(newTaskPoints, 10) || 1;
     setTasks([
       ...tasks,
-      { id: Date.now(), text: newTask.trim(), completed: false },
+      { id: Date.now(), text: newTask.trim(), completed: false, points },
     ]);
     setNewTask('');
+    setNewTaskPoints('');
   };
 
   const handleToggleTask = (id: number) => {
@@ -108,15 +114,18 @@ export function TaskManager() {
   
     setIsPrioritizing(true);
     try {
-      const taskTexts = incompleteTasks.map(task => task.text);
-      const result = await prioritizeTasks({ tasks: taskTexts });
+      const tasksToPrioritize = incompleteTasks.map(task => ({
+        text: task.text,
+        points: task.points,
+      }));
+      const result = await prioritizeTasks({ tasks: tasksToPrioritize });
       
       const prioritizedTaskMap = new Map(
         incompleteTasks.map(task => [task.text, task])
       );
       
       const prioritizedIncompleteTasks = result.prioritizedTasks
-        .map(text => prioritizedTaskMap.get(text))
+        .map(item => prioritizedTaskMap.get(item.text))
         .filter((task): task is Task => task !== undefined);
         
       const completedTasks = tasks.filter(task => task.completed);
@@ -167,6 +176,14 @@ export function TaskManager() {
             onChange={(e) => setNewTask(e.target.value)}
             className="flex-grow"
           />
+          <Input
+            type="number"
+            placeholder="Pts"
+            value={newTaskPoints}
+            onChange={(e) => setNewTaskPoints(e.target.value)}
+            className="w-20"
+            min="1"
+          />
           <Button type="submit" size="icon" aria-label="Add Task">
             <Plus className="h-5 w-5" />
           </Button>
@@ -196,6 +213,10 @@ export function TaskManager() {
                   >
                     {task.text}
                   </label>
+                  <Badge variant="secondary" className="flex items-center gap-1">
+                    <Star className="h-3 w-3" />
+                    {task.points}
+                  </Badge>
                   <Button
                     variant="ghost"
                     size="icon"
